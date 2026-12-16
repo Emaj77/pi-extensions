@@ -17,3 +17,7 @@ Pins the last user message above the viewport while scrolling back through a lon
 ## Install
 
 Copy or symlink an extension into `~/.pi/agent/extensions/`, then start pi or run `/reload`. Extensions in that folder are discovered automatically.
+
+## Sync
+
+This repository mirrors my `~/.pi/agent/extensions` folder. Changes are committed and pushed automatically.
