@@ -1,0 +1,8 @@
+# macOS
+.DS_Store
+
+# Managed or third-party extensions (installed/updated by other tools)
+alma-live.ts
+magpie.ts
+mesh.ts
+claude-mem/
