@@ -4,10 +4,10 @@ import { isViewportTUI, stripTerminalSequences, truncateToWidth, visibleWidth, V
 
 // Pi 1.10 Container caches rendered lines per child. Only inspect the
 // last user message above the viewport, even in very long sessions.
-type Layout = { children: Component[]; parts: string[][] };
-const previews = new WeakMap<string[], string>();
-function promptAbove(document: Component, top: number): string | undefined {
-	let candidate: string[] | undefined;
+type Layout = { children: readonly Component[]; parts: readonly (readonly string[])[] };
+type Prompt = { lines: readonly string[]; start: number };
+function promptAbove(document: Component, top: number): Prompt | undefined {
+	let candidate: Prompt | undefined;
 	function visit(component: Component, start: number) {
 		const layout = (component as Component & { childLines?: Layout }).childLines;
 		if (!layout?.parts || !Array.isArray(layout.children)) return;
@@ -15,22 +15,37 @@ function promptAbove(document: Component, top: number): string | undefined {
 			const child = layout.children[i]!;
 			const lines = layout.parts[i]!;
 			if (child instanceof UserMessageComponent) {
-				candidate = start + lines.length <= top ? lines : undefined;
+				candidate = start + lines.length <= top ? { lines, start } : undefined;
 			} else if (lines.length) visit(child, start);
 			start += lines.length;
 		}
 	}
 	visit(document, 0);
-	if (!candidate) return;
-	const cached = previews.get(candidate);
+	return candidate;
+}
+
+// Only cache offsets within a message. Its absolute position can change
+// when earlier messages wrap or expand, even if these lines are unchanged.
+const previews = new WeakMap<readonly string[], { text: string; offset: number }>();
+function promptPreview(lines: readonly string[]) {
+	const cached = previews.get(lines);
 	if (cached) return cached;
 	let text = "";
-	for (const line of candidate) {
-		text += " " + stripTerminalSequences(line).trim();
+	let offset = 0;
+	for (const line of lines) {
+		const part = stripTerminalSequences(line).trim();
+		if (!text && !part) {
+			offset++;
+			continue;
+		}
+		text += " " + part;
 		if (text.length >= 512) break;
 	}
-	const preview = text.replace(/[\u0000-\u001f\u007f-\u009f\s]+/gu, " ").trim() || "[附件]";
-	previews.set(candidate, preview);
+	const preview = {
+		text: text.replace(/[\u0000-\u001f\u007f-\u009f\s]+/gu, " ").trim() || "[附件]",
+		offset: text ? offset : 0,
+	};
+	previews.set(lines, preview);
 	return preview;
 }
 
@@ -57,8 +72,9 @@ export function attachStickyPrompt(tui: TUI, originalRoot: Component, scroll: Sc
 	if (!document) throw new Error("Pi's transcript viewport has no document.");
 	const originalRender = document.render;
 	const originalLayout = scroll.updateLayout;
-	let prefetched: { width: number; lines: string[] } | undefined;
+	let prefetched: { width: number; lines: readonly string[] } | undefined;
 	let disposed = false;
+	let promptRow: number | undefined;
 
 	function browsing() {
 		return !scroll.isFollowingEnd && scroll.scrollTop > 0 && tui.terminal.rows >= 6;
@@ -66,6 +82,7 @@ export function attachStickyPrompt(tui: TUI, originalRoot: Component, scroll: Sc
 
 	const header: Component = {
 		render(columns) {
+			promptRow = undefined;
 			prefetched = undefined;
 			if (disposed || !browsing() || columns < 16 || scroll.viewportHeight < 3) return [];
 			const contentWidth = scroll.getContentWidth(columns);
@@ -73,8 +90,19 @@ export function attachStickyPrompt(tui: TUI, originalRoot: Component, scroll: Sc
 			prefetched = { width: contentWidth, lines };
 			const shown = promptAbove(document, scroll.scrollTop);
 			if (shown === undefined) return [];
-			const text = truncateToWidth(` › ${shown}`, columns, "…");
+			const preview = promptPreview(shown.lines);
+			promptRow = shown.start + preview.offset;
+			const text = truncateToWidth(` › ${preview.text}`, columns, "…");
 			return [theme().bg("userMessageBg", theme().fg("userMessageText", text + " ".repeat(Math.max(0, columns - visibleWidth(text)))))];
+		},
+		handleMouse(event) {
+			// Pi emits click only after release without a drag. Leave selection,
+			// wheel scrolling, and keyboard focus to the terminal UI.
+			if (event.type !== "click" || event.button !== "left") return;
+			if (disposed || promptRow === undefined || !browsing()) return;
+			scroll.scrollTo(promptRow);
+			tui.requestRender();
+			return { handled: true };
 		},
 		invalidate() { prefetched = undefined; },
 	};
@@ -92,7 +120,7 @@ export function attachStickyPrompt(tui: TUI, originalRoot: Component, scroll: Sc
 		const current = wasBrowsing ? promptAbove(document, oldTop) : undefined;
 		originalLayout.call(scroll, contentHeight, viewportHeight, () => {
 			const next = !disposed && browsing() ? promptAbove(document, scroll.scrollTop) : undefined;
-			if (!disposed && current !== next) tui.requestRender();
+			if (!disposed && (current?.start !== next?.start || current?.lines !== next?.lines)) tui.requestRender();
 			else requestRender();
 		});
 		if (!disposed && (wasBrowsing !== browsing() || (browsing() && oldTop !== scroll.scrollTop))) tui.requestRender();

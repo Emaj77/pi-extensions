@@ -12,7 +12,7 @@ Names set with `--name` or `/name` are never overwritten.
 
 ### `sticky-prompt/`
 
-Pins the last user message above the viewport while scrolling back through a long transcript. Adapted from `@steveimm/pi-better-ui` 0.1.0 (MIT, see `LICENSE`).
+Pins the last user message above the viewport while scrolling back through a long transcript. In fullscreen mode, click the pinned row to jump to the first line of the original message. Adapted from `@steveimm/pi-better-ui` 0.1.0 (MIT, see `LICENSE`).
 
 ## Install
 
