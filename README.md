@@ -20,6 +20,7 @@ Installed with `pi install`, managed under `~/.pi/agent/npm`:
 
 - `pi-subagents` — subagent delegation and workflows
 - `pi-tps-stats` — TPS / TTFT / cache stats in the status bar
+- `pi-web-access` — web search, URL/PDF/repo/video fetching
 
 ```sh
 xargs -n1 pi install < packages.txt
