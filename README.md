@@ -14,6 +14,17 @@ Names set with `--name` or `/name` are never overwritten.
 
 Pins the last user message above the viewport while scrolling back through a long transcript. In fullscreen mode, click the pinned row to jump to the first line of the original message. Adapted from `@steveimm/pi-better-ui` 0.1.0 (MIT, see `LICENSE`).
 
+## Packages
+
+Installed with `pi install`, managed under `~/.pi/agent/npm`:
+
+- `pi-subagents` — subagent delegation and workflows
+- `pi-tps-stats` — TPS / TTFT / cache stats in the status bar
+
+```sh
+xargs -n1 pi install < packages.txt
+```
+
 ## Install
 
 Copy or symlink an extension into `~/.pi/agent/extensions/`, then start pi or run `/reload`. Extensions in that folder are discovered automatically.
